@@ -2347,6 +2347,8 @@ input[type="number"]::-webkit-outer-spin-button {
   gap: 12px;
   align-items: stretch;
   margin-top: 4px;
+  /* 固定高度：数据多少不影响弹窗尺寸 */
+  height: 520px;
 }
 .adjust-panel {
   border: 1px solid #e4e7ed;
