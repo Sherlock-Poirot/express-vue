@@ -8,8 +8,15 @@
       <button class="search-btn" @click="doSearch">查询</button>
       <button class="search-btn" @click="openUpload" v-if="hasBtnPermission('report:profit:upload', '数据上传', '上传')">数据上传</button>
       <button class="search-btn" @click="doSyncAndCalculate" v-if="hasBtnPermission('report:profit:calculate', '清洗计算', '计算')">清洗计算</button>
+      <button class="export-btn" :disabled="exporting" @click="exportImage('report')">
+        {{ exporting ? '导出中...' : '导出图片(含汇总)' }}
+      </button>
+      <button class="export-btn" :disabled="exporting" @click="exportImage('table')">
+        {{ exporting ? '导出中...' : '导出图片(仅表格)' }}
+      </button>
     </div>
 
+    <div ref="reportAreaRef" class="report-export-area">
     <div class="summary-card">
       <div class="summary-item">
         <span class="summary-label">客户总数</span>
@@ -61,7 +68,7 @@
       </div>
     </div>
 
-    <div class="table-container">
+    <div class="table-container" ref="tableAreaRef">
       <table>
         <thead>
           <tr>
@@ -110,6 +117,7 @@
         </tbody>
       </table>
     </div>
+    </div>
 
     <div class="modal" v-if="uploadVisible" @click.self="closeUpload">
       <div class="modal-content">
@@ -139,6 +147,7 @@ import { ref, reactive, onMounted } from "vue";
 import axios from "axios";
 import { ElMessage, ElLoading } from "element-plus";
 import { hasBtnPermission } from "@/utils/auth";
+import html2canvas from "html2canvas";
 
 const getYesterday = () => {
   const date = new Date();
@@ -157,6 +166,11 @@ const tableData = ref([]);
 const uploadVisible = ref(false);
 const fileRef = ref(null);
 const uploading = ref(false);
+
+// 导出图片
+const reportAreaRef = ref(null);
+const tableAreaRef = ref(null);
+const exporting = ref(false);
 
 const summary = reactive({
   customerCount: 0,
@@ -336,6 +350,40 @@ async function doSyncAndCalculate() {
   }
 }
 
+/* 导出图片：type='report' 含汇总卡片，type='table' 仅表格 */
+async function exportImage(type) {
+  if (!tableData.value || tableData.value.length === 0) {
+    ElMessage.warning('暂无数据可导出');
+    return;
+  }
+  const target = type === 'report' ? reportAreaRef.value : tableAreaRef.value;
+  if (!target) {
+    ElMessage.error('导出区域不存在');
+    return;
+  }
+  exporting.value = true;
+  try {
+    const canvas = await html2canvas(target, {
+      backgroundColor: '#ffffff',
+      scale: 2,
+      useCORS: true,
+      logging: false,
+    });
+    const dataUrl = canvas.toDataURL('image/png');
+    const link = document.createElement('a');
+    const suffix = type === 'report' ? '含汇总' : '仅表格';
+    link.download = `量本利报表_${suffix}_${query.date || ''}.png`;
+    link.href = dataUrl;
+    link.click();
+    ElMessage.success('导出成功');
+  } catch (err) {
+    console.error('导出图片失败:', err);
+    ElMessage.error('导出图片失败，请重试');
+  } finally {
+    exporting.value = false;
+  }
+}
+
 onMounted(() => {
   doSearch();
 });
@@ -390,6 +438,16 @@ button {
 .search-btn {
   background: #1890ff;
   color: #fff;
+}
+
+.export-btn {
+  background: #52c41a;
+  color: #fff;
+}
+
+.export-btn:disabled {
+  background: #b7eb8f;
+  cursor: not-allowed;
 }
 
 .summary-card {
